@@ -1,13 +1,13 @@
 # paper2code
 
-> **arxiv URL in → citation-anchored implementation out**
+> **arxiv URL or PDF in → citation-anchored implementation out**
 
 ```
 ┌─────────────────────────────┐         ┌──────────────────────────────────────┐
 │                             │         │  {paper_slug}/                       │
 │  /paper2code                │         │  ├── README.md                       │
 │  https://arxiv.org/abs/     │  ───▶   │  ├── REPRODUCTION_NOTES.md          │
-│  1706.03762                 │         │  ├── requirements.txt               │
+│  1706.03762 (or paper.pdf)  │         │  ├── requirements.txt               │
 │                             │         │  ├── src/                            │
 │                             │         │  │   ├── model.py     # §3.2 cited  │
 │                             │         │  │   ├── loss.py      # §3.4 cited  │
@@ -44,6 +44,8 @@ The result: code you can trust because you can verify every decision against the
 ---
 
 ## Install
+
+Requires [`uv`](https://docs.astral.sh/uv/) for isolated dependency setup during paper acquisition and parsing.
 
 ```bash
 npx skills add PrathamLearnsToCode/paper2code/skills/paper2code
@@ -92,6 +94,14 @@ claude  # or your preferred agent
 
 ```
 /paper2code 1706.03762
+```
+
+### Using a local PDF file
+
+PDF inputs are converted to Markdown via [markitdown](https://github.com/microsoft/markitdown) before structure extraction and implementation:
+
+```
+/paper2code ./papers/attention_is_all_you_need.pdf
 ```
 
 ---

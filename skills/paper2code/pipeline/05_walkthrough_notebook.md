@@ -71,60 +71,40 @@ print(f"✓ MultiHeadAttention: input {x.shape} → output {output.shape}")
 
 ### 1. Setup and imports
 ```python
-import torch
-import torch.nn as nn
-import math
-# ... minimal imports
+import numpy as np
+# Import domain library (e.g. scipy, torch) as needed
 
-# Use tiny dimensions so everything runs on CPU quickly
-BATCH_SIZE = 2
-SEQ_LEN = 16
-D_MODEL = 64  # Paper uses 512, we use 64 for walkthrough
-# ... etc
+# Use tiny dimensions / coarse grid / short horizon so everything runs on CPU in seconds
+# Example (ML): BATCH_SIZE = 2, SEQ_LEN = 16, D_MODEL = 64
+# Example (Simulation): NX = 32, NY = 32, N_STEPS = 10
 ```
 
-Explain why dimensions are small: "We use reduced dimensions so the notebook runs instantly on CPU. The architecture is identical — only the numbers change."
+Explain why dimensions are small: "We use reduced dimensions/resolution so the notebook runs instantly on CPU. The formulation/architecture is identical — only the scale changes."
 
 ### 2. Configuration
-Show the config dataclass with paper citations on each field. Instantiate with toy dimensions.
+Show the config dataclass with paper citations on each field. Instantiate with toy/coarse dimensions.
 
-### 3. One section per architectural component
-Follow the paper's presentation order. If the paper describes components A, B, C used to build the model, the notebook should have sections for A, B, C in that order, then the composed model.
+### 3. One section per component or operator
+Follow the paper's presentation order. If the paper describes components A, B, C (e.g., differential operators, force terms, or model layers), the notebook should have sections for A, B, C in that order, then the composed system.
 
 For each: paper excerpt → code → sanity check.
 
-### 4. Full model assembly
-Show how the components compose into the full model. Run a full forward pass with random input. Verify output shape.
+### 4. Full system / model execution
+Show how the components compose into the full system or model. Run a full forward pass or short simulation with synthetic/toy initial state. Verify output shape, finiteness, and basic bounds.
 
 ```python
-# Full model forward pass
-model = TheModel(config)
-x = torch.randn(BATCH_SIZE, SEQ_LEN)  # or appropriate input
-output = model(x)
-print(f"✓ Full model: input {x.shape} → output {output.shape}")
-print(f"  Parameters: {sum(p.numel() for p in model.parameters()):,}")
+# Full system / model check
+system = TheSystem(config)
+output = system.step(initial_state)  # or model(x)
+print(f"✓ Full run: input {initial_state.shape} → output {output.shape}")
 ```
 
-### 5. Loss function (if in scope)
-Paper excerpt for the loss function → code → compute loss on random predictions.
+### 5. Objective / residual / loss function (if in scope)
+Paper excerpt for the objective, residual, or loss → code → compute on toy inputs/states.
 
-### 6. Training step (if in scope)
-Show one forward + backward pass. Verify gradients flow:
-
-```python
-# One training step
-optimizer = torch.optim.Adam(model.parameters(), lr=1e-4)
-loss = loss_fn(output, target)
-loss.backward()
-optimizer.step()
-
-# Verify gradients exist
-for name, param in model.named_parameters():
-    if param.grad is None:
-        print(f"⚠ No gradient for: {name}")
-    else:
-        print(f"✓ {name}: grad norm = {param.grad.norm():.4f}")
-```
+### 6. Verification step (training step OR simulation invariants)
+- **For training papers**: run one forward + backward pass and verify gradients flow (`param.grad is not None`).
+- **For simulation / numerical papers**: run a short trajectory (e.g., 10 steps) and verify stability, boundary conditions, and conserved quantities (e.g., mass/energy conservation, monotonic residual decay, or convergence on a toy analytical case).
 
 ### 7. Common pitfalls (Markdown)
 A cell listing what typically goes wrong when implementing this paper:
@@ -154,12 +134,12 @@ A cell listing what typically goes wrong when implementing this paper:
 ## Notebook generation rules
 
 1. **Everything must run on CPU.** No GPU required. Use tiny dimensions.
-2. **No external data needed.** All inputs are random tensors.
-3. **No training to convergence.** Just verify shapes, gradients, and basic numerics.
+2. **No external data needed.** All inputs are synthetic arrays, toy initial conditions, or random tensors.
+3. **No full training or production-scale simulation.** Just verify shapes, invariants, gradients (if applicable), and basic numerics.
 4. **Each cell should be self-contained enough to understand.** Imports can be at the top, but each section should be readable on its own.
 5. **Markdown cells should quote the paper directly.** Don't paraphrase — use exact quotes with section references.
-6. **Sanity checks should be assertions, not just prints.** Assert the expected shapes so failures are loud.
-7. **Use the paper's variable names in code.** If the paper uses Q, K, V — the notebook code should too.
+6. **Sanity checks should be assertions, not just prints.** Assert the expected shapes, finiteness, or invariant bounds so failures are loud.
+7. **Use the paper's variable names in code.** If the paper uses Q, K, V or u, Δt, ν — the notebook code should too.
 
 ---
 
@@ -170,15 +150,15 @@ Standard notebook as described above.
 
 ### educational mode
 Add additional cells:
-- Before each component: a "Background" markdown cell explaining the ML concept (what is attention? what is a residual connection?) for readers who are learning
-- After each sanity check: a "What would happen if..." cell exploring edge cases (what if you remove the scale factor? what if you use post-norm instead of pre-norm?)
+- Before each component: a "Background" markdown cell explaining the underlying concept (e.g., what is attention, or what is a CFL condition / symplectic integrator?) for readers who are learning
+- After each sanity check: a "What would happen if..." cell exploring edge cases (e.g., removing the attention scale factor, or exceeding the CFL step limit)
 - A "Further Reading" section at the end pointing to tutorials and explanations
 
 ### full mode
 Same as minimal but includes:
-- Full data loading example (with mock data)
-- Complete training loop (3-5 steps, not to convergence)
-- Evaluation metric computation on random predictions
+- Full data/initial-condition setup example (with mock data or benchmark initial state)
+- Complete training loop (3-5 steps) OR multi-step simulation run with diagnostics
+- Evaluation metric / error-norm computation on toy/synthetic outputs
 
 ---
 

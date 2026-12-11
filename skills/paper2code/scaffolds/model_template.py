@@ -1,7 +1,7 @@
 """
-{{PAPER_TITLE}} — Model Architecture
+{{PAPER_TITLE}} — Core Model / System Implementation
 
-Paper: https://arxiv.org/abs/{{ARXIV_ID}}
+Paper: {{PAPER_SOURCE}}
 Authors: {{AUTHORS}}
 Year: {{YEAR}}
 
@@ -12,21 +12,23 @@ Section references:
   {{§SECTION_2}} — {{DESCRIPTION_2}}
   {{§SECTION_3}} — {{DESCRIPTION_3}}
 
+Note:
+  Adapt the base class and array/tensor library (e.g., NumPy/SciPy for
+  simulations and numerical solvers; PyTorch/JAX for neural models) to match
+  the paper's domain.
+
 Usage:
-    from src.model import {{MODEL_CLASS}}, ModelConfig
-    
-    config = ModelConfig()
-    model = {{MODEL_CLASS}}(config)
-    output = model(input_tensor)
+    from src.model import {{MAIN_CLASS}}, {{CONFIG_CLASS}}
+
+    config = {{CONFIG_CLASS}}()
+    system = {{MAIN_CLASS}}(config)
+    output = system.step(state)  # or system(input_array)
 """
 
-import math
-from dataclasses import dataclass, field
-from typing import Optional, Tuple, List
+from dataclasses import dataclass
+from typing import Any, Optional, Tuple
 
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
+import numpy as np
 
 
 # ---------------------------------------------------------------------------
@@ -34,106 +36,90 @@ import torch.nn.functional as F
 # ---------------------------------------------------------------------------
 
 @dataclass
-class ModelConfig:
-    """All model hyperparameters.
-    
+class {{CONFIG_CLASS}}:
+    """All system / model parameters.
+
     Values from {{PAPER_TITLE}} unless marked [UNSPECIFIED].
     Matches configs/base.yaml — change values there, not here.
     """
-    # Architecture — §{{ARCH_SECTION}}
-    # {{PARAM_1_NAME}}: {{TYPE}} = {{VALUE}}  # §X.Y — "quote from paper"
-    # {{PARAM_2_NAME}}: {{TYPE}} = {{VALUE}}  # [UNSPECIFIED] — our choice, alternatives: ...
+    # §{{SECTION}} — "quote from paper"
+    # {{PARAM_1_NAME}}: {{TYPE}} = {{VALUE}}
+    # [UNSPECIFIED] — our choice; alternatives: ...
+    # {{PARAM_2_NAME}}: {{TYPE}} = {{VALUE}}
 
     pass  # REPLACE with actual config fields
 
 
 # ---------------------------------------------------------------------------
-# Sub-modules
+# Core Components / Operators
 # ---------------------------------------------------------------------------
 
-class {{COMPONENT_A}}(nn.Module):
-    """§{{SECTION}} — {{Description of component from paper}}.
-    
+class {{COMPONENT_A}}:
+    """§{{SECTION}} — {{Description of component, operator, or layer from paper}}.
+
     "{{Exact quote from paper describing this component}}"
     """
-    
-    def __init__(self, config: ModelConfig):
-        super().__init__()
-        # §{{SECTION}} — build layers as described
-        pass  # REPLACE with actual layers
-    
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        """
+
+    def __init__(self, config: {{CONFIG_CLASS}}):
+        self.config = config
+        # §{{SECTION}} — initialize operators, coefficients, or sub-modules
+        pass  # REPLACE
+
+    def __call__(self, state: Any) -> Any:
+        """Apply {{COMPONENT_A}}.
+
         Args:
-            x: {{description}} — shape: (batch, {{dims}})
-            
+            state: {{description}} — shape: ({{dims}}), units: {{units_if_applicable}}
+
         Returns:
-            {{description}} — shape: (batch, {{dims}})
+            {{description}} — shape: ({{dims}})
         """
-        # §{{SECTION}} — forward pass
-        # Every tensor operation gets a shape comment:
-        # x = self.linear(x)  # (batch, seq_len, d_model) -> (batch, seq_len, d_ff)
-        pass  # REPLACE with actual forward pass
+        # §{{SECTION}} — implementation mirroring paper equations
+        # Every non-trivial array/tensor operation gets a shape comment:
+        # flux = ...  # (nx, ny) -> (nx, ny)
+        pass  # REPLACE
 
 
-class {{COMPONENT_B}}(nn.Module):
+class {{COMPONENT_B}}:
     """§{{SECTION}} — {{Description of component from paper}}."""
-    
-    def __init__(self, config: ModelConfig):
-        super().__init__()
+
+    def __init__(self, config: {{CONFIG_CLASS}}):
+        self.config = config
         pass  # REPLACE
-    
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
+
+    def __call__(self, state: Any) -> Any:
         pass  # REPLACE
 
 
 # ---------------------------------------------------------------------------
-# Main Model
+# Main System / Model
 # ---------------------------------------------------------------------------
 
-class {{MODEL_CLASS}}(nn.Module):
-    """§{{SECTION}} — {{Paper's name for the full model}}.
-    
+class {{MAIN_CLASS}}:
+    """§{{SECTION}} — {{Paper's name for the system, solver, or model}}.
+
     Composed of:
       - {{COMPONENT_A}} (§{{SECTION_A}})
       - {{COMPONENT_B}} (§{{SECTION_B}})
-    
-    "{{Quote from paper describing the overall model}}"
+
+    "{{Quote from paper describing the overall formulation}}"
     """
-    
-    def __init__(self, config: ModelConfig):
-        super().__init__()
+
+    def __init__(self, config: {{CONFIG_CLASS}}):
         self.config = config
-        
-        # Build model components
         # REPLACE with actual component instantiation
-    
-    def forward(
-        self,
-        x: torch.Tensor,
-        # Add other inputs as needed (mask, labels, etc.)
-    ) -> torch.Tensor:
-        """Forward pass following §{{SECTION}} description.
-        
+
+    def step(self, state: Any, **kwargs: Any) -> Any:
+        """Advance one step or compute one forward evaluation per §{{SECTION}}.
+
+        (Rename to `forward` if implementing a PyTorch/JAX neural module.)
+
         Args:
-            x: {{description}} — shape: (batch, {{input_dims}})
-            
+            state: {{description}} — shape: ({{input_dims}})
+
         Returns:
-            {{description}} — shape: (batch, {{output_dims}})
+            {{description}} — shape: ({{output_dims}})
         """
-        # §{{SECTION}} — step-by-step forward pass
-        # Mirror the paper's description order
-        # Shape comments on every operation
+        # §{{SECTION}} — step-by-step following the paper's presentation order
+        # Shape comments on every array/tensor operation
         pass  # REPLACE
-    
-    def __repr__(self) -> str:
-        """Print architecture summary."""
-        total_params = sum(p.numel() for p in self.parameters())
-        trainable_params = sum(p.numel() for p in self.parameters() if p.requires_grad)
-        return (
-            f"{self.__class__.__name__}(\n"
-            f"  config={self.config},\n"
-            f"  total_params={total_params:,},\n"
-            f"  trainable_params={trainable_params:,}\n"
-            f")"
-        )

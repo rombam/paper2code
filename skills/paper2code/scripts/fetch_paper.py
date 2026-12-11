@@ -1,22 +1,24 @@
 #!/usr/bin/env python3
 """
-Fetch and parse an arxiv paper.
+Fetch and parse an arxiv paper or convert a local PDF paper to Markdown.
 
 Usage:
-    python fetch_paper.py <arxiv_id_or_url> <output_dir>
+    python fetch_paper.py <arxiv_id_or_url_or_pdf_path> <output_dir>
 
 Examples:
     python fetch_paper.py 2106.09685 ./output/
     python fetch_paper.py https://arxiv.org/abs/2106.09685 ./output/
     python fetch_paper.py 2106.09685v2 ./output/
+    python fetch_paper.py ./papers/my_paper.pdf ./output/
 
 Outputs:
-    {output_dir}/paper_text.md      — full paper text in markdown
-    {output_dir}/paper_metadata.json — title, authors, abstract, categories
+    {output_dir}/paper_text.md       — full paper text in markdown
+    {output_dir}/paper_metadata.json — title, authors, abstract, categories, official_code
 """
 
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -59,6 +61,39 @@ def normalize_arxiv_id(input_str: str) -> str:
         print(f"WARNING: '{input_str}' may not be a valid arxiv ID.", file=sys.stderr)
 
     return input_str
+
+
+def resolve_input(raw_input: str) -> tuple[str, str | Path]:
+    """Determine whether the input is a local PDF file or an arxiv URL/ID.
+
+    Returns:
+        ("pdf", Path) for a local PDF file
+        ("arxiv", str) for a normalized arxiv ID
+    """
+    cleaned = raw_input.strip().strip('"').strip("'")
+
+    if cleaned.startswith(("http://", "https://")):
+        return ("arxiv", normalize_arxiv_id(cleaned))
+
+    candidate = Path(cleaned).expanduser()
+    if candidate.is_file():
+        if candidate.suffix.lower() != ".pdf":
+            print(f"ERROR: Local input file must be a .pdf file, got: {candidate}", file=sys.stderr)
+            sys.exit(1)
+        return ("pdf", candidate.resolve())
+
+    if cleaned.lower().endswith(".pdf"):
+        stem_without_pdf = cleaned[:-4]
+        is_arxiv_stem = bool(
+            re.match(r"^\d{4}\.\d{4,5}(v\d+)?$", stem_without_pdf)
+            or re.match(r"^[a-z-]+/\d{7}(v\d+)?$", stem_without_pdf)
+        )
+        if is_arxiv_stem:
+            return ("arxiv", normalize_arxiv_id(cleaned))
+        print(f"ERROR: PDF file not found: {raw_input}", file=sys.stderr)
+        sys.exit(1)
+
+    return ("arxiv", normalize_arxiv_id(cleaned))
 
 
 def fetch_metadata(arxiv_id: str) -> dict:
@@ -139,6 +174,81 @@ def download_pdf(arxiv_id: str, output_path: Path) -> bool:
     except requests.RequestException as e:
         print(f"  FAILED: {e}", file=sys.stderr)
         return False
+
+
+def extract_with_markitdown(pdf_path: Path) -> str | None:
+    """Convert a local PDF file to Markdown using Microsoft MarkItDown."""
+    try:
+        from markitdown import MarkItDown
+        print("Converting PDF to Markdown with markitdown...")
+        md = MarkItDown()
+        result = md.convert(str(pdf_path))
+        text = result.text_content if result else None
+        if text and len(text.strip()) > 200:
+            print(f"  Converted: {len(text)} characters")
+            return text
+        print("  WARNING: markitdown produced insufficient text.", file=sys.stderr)
+        return None
+    except ImportError:
+        print("  markitdown Python package not available, trying markitdown CLI...", file=sys.stderr)
+        try:
+            proc = subprocess.run(
+                ["markitdown", str(pdf_path)],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                check=True,
+            )
+            text = proc.stdout
+            if text and len(text.strip()) > 200:
+                print(f"  Converted via CLI: {len(text)} characters")
+                return text
+            print("  WARNING: markitdown CLI produced insufficient text.", file=sys.stderr)
+            return None
+        except Exception as e:
+            print(f"  markitdown CLI failed: {e}", file=sys.stderr)
+            return None
+    except Exception as e:
+        print(f"  markitdown failed: {e}", file=sys.stderr)
+        return None
+
+
+def extract_metadata_from_markdown(text: str, pdf_path: Path) -> dict:
+    """Extract basic metadata (title, abstract) from converted Markdown text."""
+    title = pdf_path.stem.replace("_", " ").replace("-", " ").strip() or "Untitled Paper"
+
+    for raw_line in text.splitlines()[:25]:
+        line = raw_line.strip()
+        if not line or line.startswith("<!--"):
+            continue
+        if line.startswith("#"):
+            candidate = line.lstrip("#").strip()
+            if 4 <= len(candidate) <= 200:
+                title = candidate
+                break
+        elif 8 <= len(line) <= 200 and not line.lower().startswith(("arxiv:", "http://", "https://")):
+            title = line
+            break
+
+    abstract = ""
+    abstract_match = re.search(
+        r"(?:^|\n)#{0,4}\s*abstract\b[:\s]*\n+(.*?)(?=\n#{1,4}\s|\n\s*1[\.\s]+introduction\b|\n{3,}|\Z)",
+        text,
+        re.IGNORECASE | re.DOTALL,
+    )
+    if abstract_match:
+        abstract = re.sub(r"\s+", " ", abstract_match.group(1)).strip()[:2500]
+
+    return {
+        "arxiv_id": None,
+        "source_type": "pdf",
+        "source_pdf": str(pdf_path),
+        "title": title,
+        "authors": [],
+        "abstract": abstract,
+        "categories": [],
+    }
 
 
 def extract_with_pymupdf4llm(pdf_path: Path) -> str | None:
@@ -240,9 +350,9 @@ def fetch_ar5iv_html(arxiv_id: str) -> str | None:
         return None
 
 
-def check_text_quality(text: str) -> bool:
+def check_text_quality(text: str, min_chars: int = 500) -> bool:
     """Check if extracted text is reasonable quality (not garbled)."""
-    if not text or len(text) < 500:
+    if not text or len(text.strip()) < min_chars:
         return False
 
     # Check first 1000 chars for readability
@@ -271,7 +381,7 @@ def check_text_quality(text: str) -> bool:
     return True
 
 
-def find_official_code(arxiv_id: str, paper_text: str | None, metadata: dict) -> list[dict]:
+def find_official_code(arxiv_id: str | None, paper_text: str | None, metadata: dict) -> list[dict]:
     """Search for official code repositories linked to this paper.
 
     Checks two sources:
@@ -314,98 +424,137 @@ def find_official_code(arxiv_id: str, paper_text: str | None, metadata: dict) ->
                 add_link(url, "paper_text", match.group(0))
 
     # --- Source 2: Scan the arxiv abstract page ---
-    base_id = re.sub(r"v\d+$", "", arxiv_id)
-    abs_url = f"https://arxiv.org/abs/{base_id}"
-    try:
-        resp = requests.get(abs_url, timeout=30)
-        resp.raise_for_status()
-        html = resp.text
+    if arxiv_id:
+        base_id = re.sub(r"v\d+$", "", arxiv_id)
+        abs_url = f"https://arxiv.org/abs/{base_id}"
+        try:
+            resp = requests.get(abs_url, timeout=30)
+            resp.raise_for_status()
+            html = resp.text
 
-        # arxiv shows official code links in the "Code" or "GitHub" badges / sidebar
-        # Look for GitHub links in the abstract page HTML
-        page_repo_matches = re.findall(
-            r'href="(https?://(?:github\.com|gitlab\.com|bitbucket\.org)/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)"',
-            html,
-        )
-        for url in page_repo_matches:
-            add_link(url, "arxiv_page", "Link found on arxiv abstract page")
+            # arxiv shows official code links in the "Code" or "GitHub" badges / sidebar
+            # Look for GitHub links in the abstract page HTML
+            page_repo_matches = re.findall(
+                r'href="(https?://(?:github\.com|gitlab\.com|bitbucket\.org)/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)"',
+                html,
+            )
+            for url in page_repo_matches:
+                add_link(url, "arxiv_page", "Link found on arxiv abstract page")
 
-    except requests.RequestException as e:
-        print(f"  WARNING: Could not fetch arxiv abstract page for code links: {e}", file=sys.stderr)
+        except requests.RequestException as e:
+            print(f"  WARNING: Could not fetch arxiv abstract page for code links: {e}", file=sys.stderr)
 
     return found
 
 
 def main():
     if len(sys.argv) < 3:
-        print(f"Usage: {sys.argv[0]} <arxiv_id_or_url> <output_dir>", file=sys.stderr)
+        print(f"Usage: {sys.argv[0]} <arxiv_id_or_url_or_pdf_path> <output_dir>", file=sys.stderr)
         sys.exit(1)
 
     raw_input = sys.argv[1]
     output_dir = Path(sys.argv[2])
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    # Step 1: Normalize ID
-    arxiv_id = normalize_arxiv_id(raw_input)
-    print(f"Arxiv ID: {arxiv_id}")
-
-    # Step 2: Fetch metadata
-    print("\n--- Fetching metadata ---")
-    metadata = fetch_metadata(arxiv_id)
+    input_type, target = resolve_input(raw_input)
+    arxiv_id: str | None = None
+    paper_text: str | None = None
     metadata_path = output_dir / "paper_metadata.json"
-    with open(metadata_path, "w", encoding="utf-8") as f:
-        json.dump(metadata, f, indent=2, ensure_ascii=False)
-    print(f"  Title: {metadata['title']}")
-    print(f"  Authors: {', '.join(metadata['authors'][:5])}{'...' if len(metadata['authors']) > 5 else ''}")
-    print(f"  Categories: {', '.join(metadata['categories'])}")
 
-    # Step 3: Download and extract PDF
-    paper_text = None
-    pdf_path = output_dir / "paper.pdf"
+    if input_type == "pdf":
+        assert isinstance(target, Path)
+        pdf_path = target
+        print(f"Input PDF: {pdf_path}")
 
-    print("\n--- Downloading PDF ---")
-    if download_pdf(arxiv_id, pdf_path):
-        # Try pymupdf4llm first
-        print("\n--- Extracting text ---")
-        paper_text = extract_with_pymupdf4llm(pdf_path)
+        print("\n--- Converting PDF to Markdown ---")
+        paper_text = extract_with_markitdown(pdf_path)
 
-        # Check quality
-        if paper_text and not check_text_quality(paper_text):
-            print("  pymupdf4llm text quality poor, trying pdfplumber...")
+        if paper_text and not check_text_quality(paper_text, min_chars=200):
+            print("  markitdown text quality poor, trying pymupdf4llm...")
             paper_text = None
 
-        # Fallback to pdfplumber
+        if paper_text is None:
+            paper_text = extract_with_pymupdf4llm(pdf_path)
+            if paper_text and not check_text_quality(paper_text, min_chars=200):
+                print("  pymupdf4llm text quality poor, trying pdfplumber...")
+                paper_text = None
+
         if paper_text is None:
             paper_text = extract_with_pdfplumber(pdf_path)
+            if paper_text and not check_text_quality(paper_text, min_chars=200):
+                print("  pdfplumber text quality poor.")
+                paper_text = None
 
-        if paper_text and not check_text_quality(paper_text):
-            print("  pdfplumber text quality poor, trying ar5iv HTML...")
-            paper_text = None
+        if paper_text is None:
+            print("\nERROR: All PDF conversion methods failed.", file=sys.stderr)
+            print("Please check the PDF file or provide the paper text manually.", file=sys.stderr)
+            sys.exit(1)
 
-    # Step 4: Fallback to ar5iv HTML
-    if paper_text is None:
-        print("\n--- Trying ar5iv HTML fallback ---")
-        paper_text = fetch_ar5iv_html(arxiv_id)
+        print("\n--- Extracting metadata from Markdown ---")
+        metadata = extract_metadata_from_markdown(paper_text, pdf_path)
+        with open(metadata_path, "w", encoding="utf-8") as f:
+            json.dump(metadata, f, indent=2, ensure_ascii=False)
+        print(f"  Title: {metadata['title']}")
+    else:
+        assert isinstance(target, str)
+        arxiv_id = target
+        print(f"Arxiv ID: {arxiv_id}")
 
-    # Step 5: Save results
-    if paper_text is None:
-        print("\nERROR: All extraction methods failed.", file=sys.stderr)
-        print("Please download the paper manually and provide the text.", file=sys.stderr)
-        sys.exit(1)
+        # Fetch metadata from arXiv API
+        print("\n--- Fetching metadata ---")
+        metadata = fetch_metadata(arxiv_id)
+        metadata["source_type"] = "arxiv"
+        with open(metadata_path, "w", encoding="utf-8") as f:
+            json.dump(metadata, f, indent=2, ensure_ascii=False)
+        print(f"  Title: {metadata['title']}")
+        print(f"  Authors: {', '.join(metadata['authors'][:5])}{'...' if len(metadata['authors']) > 5 else ''}")
+        print(f"  Categories: {', '.join(metadata['categories'])}")
+
+        # Download and extract PDF
+        pdf_path = output_dir / "paper.pdf"
+        print("\n--- Downloading PDF ---")
+        if download_pdf(arxiv_id, pdf_path):
+            print("\n--- Extracting text ---")
+            paper_text = extract_with_pymupdf4llm(pdf_path)
+
+            if paper_text and not check_text_quality(paper_text):
+                print("  pymupdf4llm text quality poor, trying pdfplumber...")
+                paper_text = None
+
+            if paper_text is None:
+                paper_text = extract_with_pdfplumber(pdf_path)
+
+            if paper_text and not check_text_quality(paper_text):
+                print("  pdfplumber text quality poor, trying ar5iv HTML...")
+                paper_text = None
+
+        # Fallback to ar5iv HTML
+        if paper_text is None:
+            print("\n--- Trying ar5iv HTML fallback ---")
+            paper_text = fetch_ar5iv_html(arxiv_id)
+
+        if paper_text is None:
+            print("\nERROR: All extraction methods failed.", file=sys.stderr)
+            print("Please download the paper manually and provide the text.", file=sys.stderr)
+            sys.exit(1)
 
     text_path = output_dir / "paper_text.md"
     with open(text_path, "w", encoding="utf-8") as f:
         f.write(f"# {metadata['title']}\n\n")
-        f.write(f"**Authors:** {', '.join(metadata['authors'])}\n\n")
-        f.write(f"**ArXiv:** https://arxiv.org/abs/{arxiv_id}\n\n")
+        authors_str = ", ".join(metadata["authors"]) if metadata["authors"] else "See paper text"
+        f.write(f"**Authors:** {authors_str}\n\n")
+        if arxiv_id:
+            f.write(f"**ArXiv:** https://arxiv.org/abs/{arxiv_id}\n\n")
+        else:
+            f.write(f"**Source PDF:** {metadata['source_pdf']}\n\n")
         f.write("---\n\n")
         f.write(paper_text)
 
-    # Step 6: Search for official code repositories
+    # Search for official code repositories
+    print("\n--- Searching for official code repositories ---")
     code_links = find_official_code(arxiv_id, paper_text, metadata)
     if code_links:
         metadata["official_code"] = code_links
-        # Re-save metadata with code links
         with open(metadata_path, "w", encoding="utf-8") as f:
             json.dump(metadata, f, indent=2, ensure_ascii=False)
         for link in code_links:
@@ -424,7 +573,10 @@ def main():
     print(f"\n--- Extraction Summary ---")
     print(f"  Output: {text_path}")
     print(f"  Characters: {len(paper_text):,}")
-    print(f"  Pages detected: {page_count if page_count > 0 else 'N/A (HTML extraction)'}")
+    if input_type == "pdf":
+        print(f"  Pages detected: {page_count if page_count > 0 else 'N/A (MarkItDown conversion)'}")
+    else:
+        print(f"  Pages detected: {page_count if page_count > 0 else 'N/A (HTML extraction)'}")
     print(f"  Math preserved: {'Yes' if has_math else 'No'}")
     print(f"  Figure references found: {'Yes' if has_figures else 'No'}")
     print(f"  Metadata saved: {metadata_path}")

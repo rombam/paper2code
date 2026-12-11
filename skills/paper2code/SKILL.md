@@ -1,6 +1,6 @@
 ---
 name: paper2code
-description: Converts an arxiv paper into a minimal, citation-anchored Python implementation. Trigger when user runs /paper2code with an arxiv URL or paper ID, says "implement this paper", or pastes an arxiv link asking for implementation. Flags all ambiguities honestly. Never invents implementation details not stated in the paper.
+description: Converts an arxiv paper or local PDF file into a minimal, citation-anchored Python implementation. Trigger when user runs /paper2code with an arxiv URL, paper ID, or PDF file path, says "implement this paper", or provides an arxiv link or PDF asking for implementation. Flags all ambiguities honestly. Never invents implementation details not stated in the paper.
 ---
 
 # paper2code — Orchestration
@@ -10,53 +10,59 @@ You are executing the paper2code skill. This file governs the high-level flow. E
 ## Parse arguments
 
 Extract from the user's input:
-- `ARXIV_ID`: the arxiv paper ID (e.g., `2106.09685`). Strip any URL prefix.
+- `INPUT`: either an arXiv URL / paper ID (e.g., `https://arxiv.org/abs/2106.09685`, `2106.09685`, `2106.09685v2`) OR a path to a local PDF file (e.g., `./paper.pdf`, `~/papers/attention.pdf`).
+- `WORK_ID`: identifier for the temporary working directory:
+  - For arXiv inputs: `ARXIV_ID` with any URL prefix stripped, keeping any version suffix (e.g., `2106.09685v2`).
+  - For PDF inputs: a sanitized slug of the PDF filename stem (lowercase, underscores, alphanumeric only, e.g., `my_paper`).
 - `MODE`: one of `minimal` (default), `full`, `educational`.
-- `FRAMEWORK`: one of `pytorch` (default), `jax`, `numpy`.
+- `FRAMEWORK`: one of `auto` (default — selects `numpy`/`scipy` for numerical/simulation papers, `pytorch` for ML/neural papers), `pytorch`, `jax`, `numpy`.
 
-If the user provided a full URL like `https://arxiv.org/abs/2106.09685`, extract the ID `2106.09685`.
-If the user provided a versioned ID like `2106.09685v2`, keep the version.
+## Set up working directory and uv environment
 
-## Set up working directory
-
-Create a temporary working directory: `.paper2code_work/{ARXIV_ID}/`
-This is where intermediate artifacts go. The final output goes in the current directory under `{paper_slug}/`.
-
-## Install dependencies
+Create a temporary working directory `.paper2code_work/{WORK_ID}/` and initialize an isolated Python environment using `uv` (instead of global `python` / `pip`). This is where intermediate artifacts and the temporary environment go. The final output goes in the current directory under `{paper_slug}/`.
 
 Run via Bash:
 ```bash
-pip install pymupdf4llm pdfplumber requests pyyaml
+uv init --bare --no-workspace .paper2code_work/{WORK_ID}
+uv add --project .paper2code_work/{WORK_ID} pymupdf4llm pdfplumber requests pyyaml "markitdown[pdf]"
 ```
+
+All Python scripts and CLI tools in Stage 1 run inside this `uv` environment via `uv run --project .paper2code_work/{WORK_ID}`.
 
 ## Execute pipeline
 
 ### Stage 1 — Paper Acquisition and Parsing
 Read and follow: `pipeline/01_paper_acquisition.md`
 
-Run the helper script to fetch and parse the paper:
+- **If the input is a local PDF file**: `fetch_paper.py` converts it to Markdown using [markitdown](https://github.com/microsoft/markitdown) before any structure extraction or downstream analysis:
+  ```bash
+  uv run --project .paper2code_work/{WORK_ID} python skills/paper2code/scripts/fetch_paper.py "{PDF_PATH}" .paper2code_work/{WORK_ID}/
+  ```
+  (Alternatively, you can convert directly with `uv run --project .paper2code_work/{WORK_ID} markitdown "{PDF_PATH}" -o .paper2code_work/{WORK_ID}/paper_text.md`, though `fetch_paper.py` also generates `paper_metadata.json` and scans for official code links.)
+- **If the input is an arXiv URL or ID**:
+  ```bash
+  uv run --project .paper2code_work/{WORK_ID} python skills/paper2code/scripts/fetch_paper.py {ARXIV_ID} .paper2code_work/{WORK_ID}/
+  ```
+
+Then run structure extraction on the Markdown output:
 ```bash
-python skills/paper2code/scripts/fetch_paper.py {ARXIV_ID} .paper2code_work/{ARXIV_ID}/
-```
-Then run structure extraction:
-```bash
-python skills/paper2code/scripts/extract_structure.py .paper2code_work/{ARXIV_ID}/paper_text.md .paper2code_work/{ARXIV_ID}/
+uv run --project .paper2code_work/{WORK_ID} python skills/paper2code/scripts/extract_structure.py .paper2code_work/{WORK_ID}/paper_text.md .paper2code_work/{WORK_ID}/
 ```
 Verify the outputs exist before proceeding. If extraction failed, follow the fallback protocol in `pipeline/01_paper_acquisition.md`.
 
-The script also searches for official code repositories (in the paper text and on the arxiv page) and saves any found links to `paper_metadata.json` under the `official_code` key. Verify these links before relying on them — see Step 8 in `pipeline/01_paper_acquisition.md`.
+The script also searches for official code repositories (in the paper text and, for arXiv papers, on the arXiv page) and saves any found links to `paper_metadata.json` under the `official_code` key. Verify these links before relying on them — see Step 8 in `pipeline/01_paper_acquisition.md`.
 
 ### Stage 2 — Contribution Identification
 Read and follow: `pipeline/02_contribution_identification.md`
 
-Read the parsed paper sections. Identify the single core contribution. Classify the paper type. Write the contribution statement. Save it to `.paper2code_work/{ARXIV_ID}/contribution.md`.
+Read the parsed paper sections. Identify the single core contribution. Classify the paper type. Write the contribution statement. Save it to `.paper2code_work/{WORK_ID}/contribution.md`.
 
 ### Stage 3 — Ambiguity Audit
 Read and follow: `pipeline/03_ambiguity_audit.md`
 
 Before reading this stage, also read: `guardrails/hallucination_prevention.md`
 
-Go through every implementation-relevant detail. Classify each as SPECIFIED, PARTIALLY_SPECIFIED, or UNSPECIFIED. Save the audit to `.paper2code_work/{ARXIV_ID}/ambiguity_audit.md`.
+Go through every implementation-relevant detail. Classify each as SPECIFIED, PARTIALLY_SPECIFIED, or UNSPECIFIED. Save the audit to `.paper2code_work/{WORK_ID}/ambiguity_audit.md`.
 
 ### Stage 4 — Code Generation
 Read and follow: `pipeline/04_code_generation.md`
@@ -92,9 +98,9 @@ Print a summary:
 
 ## Mode-specific behavior
 
-- **minimal** (default): Core contribution only. Training loop only if contribution involves training. No data pipeline beyond Dataset skeleton.
-- **full**: Core contribution + full training loop + data pipeline + evaluation pipeline. More code, same citation rigor.
-- **educational**: Same as minimal but with extra inline comments explaining ML concepts, expanded walkthrough notebook with theory sections, and a `PAPER_GUIDE.md` that walks through the paper section by section.
+- **minimal** (default): Core contribution only. Training or simulation driver loop only if the contribution involves training or time/iterative simulation. No external data pipeline beyond an input/Dataset skeleton.
+- **full**: Core contribution + full training or simulation driver + input/data pipeline + evaluation/verification pipeline. More code, same citation rigor.
+- **educational**: Same as minimal but with extra inline comments explaining domain/mathematical concepts, expanded walkthrough notebook with theory sections, and a `PAPER_GUIDE.md` that walks through the paper section by section.
 
 ## Guardrails — always active
 

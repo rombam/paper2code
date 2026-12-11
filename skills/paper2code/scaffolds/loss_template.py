@@ -1,53 +1,46 @@
 """
-{{PAPER_TITLE}} — Loss Functions
+{{PAPER_TITLE}} — Objective, Residual, Energy, or Loss Functions
 
-Paper: https://arxiv.org/abs/{{ARXIV_ID}}
-Implements: {{LOSS_DESCRIPTION}}
+Paper: {{PAPER_SOURCE}}
+Implements: {{OBJECTIVE_OR_LOSS_DESCRIPTION}}
 
 Section references:
   {{§SECTION}}, Eq. {{N}} — {{DESCRIPTION}}
+
+Note:
+  Use this module for loss functions, PDE/solver residuals, variational energy
+  functionals, or optimization objectives. Omit this file if the paper does not
+  define one.
 """
 
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
+from typing import Any, Optional
+
+import numpy as np
 
 
-class {{LOSS_CLASS}}(nn.Module):
-    """§{{SECTION}}, Eq. {{N}} — {{Loss name from paper}}.
-    
-    "{{Exact quote from paper describing the loss function}}"
-    
+def compute_{{OBJECTIVE_NAME}}(
+    state_or_pred: Any,
+    reference_or_target: Optional[Any] = None,
+    **kwargs: Any,
+) -> float:
+    """§{{SECTION}}, Eq. {{N}} — {{Objective / residual / loss name from paper}}.
+
+    "{{Exact quote from paper describing this quantity}}"
+
     Mathematical formulation:
-        {{L = formula as written in paper}}
-    
+        {{F = formula as written in paper}}
+
     Args:
-        {{param}}: {{description}} — §{{SECTION}} specifies {{value}}
+        state_or_pred: system state or model output — shape: ({{dims}})
+        reference_or_target: optional reference/target — shape: ({{dims}})
+
+    Returns:
+        Scalar objective, residual norm, energy, or loss value.
     """
-    
-    def __init__(self, {{params}}):
-        super().__init__()
-        # §{{SECTION}} — loss hyperparameters
-        pass  # REPLACE with actual parameters
-    
-    def forward(
-        self,
-        predictions: torch.Tensor,
-        targets: torch.Tensor,
-    ) -> torch.Tensor:
-        """Compute loss.
-        
-        Args:
-            predictions: model output — shape: (batch, {{dims}})
-            targets: ground truth — shape: (batch, {{dims}})
-            
-        Returns:
-            Scalar loss value
-        """
-        # §{{SECTION}}, Eq. {{N}} — step-by-step following the equation
-        # Each intermediate computation gets a shape comment
-        
-        # NOTE on numerical stability:
-        # {{describe any stability considerations}}
-        
-        pass  # REPLACE with actual loss computation
+    # §{{SECTION}}, Eq. {{N}} — step-by-step following the equation
+    # Each intermediate computation gets a shape comment
+
+    # NOTE on numerical stability / discretization:
+    # {{describe any stability, quadrature, or boundary considerations}}
+
+    pass  # REPLACE with actual computation

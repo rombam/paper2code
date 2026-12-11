@@ -10,7 +10,7 @@
 - **Title:** {{PAPER_TITLE}}
 - **Authors:** {{AUTHORS}}
 - **Year:** {{YEAR}}
-- **ArXiv:** https://arxiv.org/abs/{{ARXIV_ID}}
+- **Source:** {{PAPER_SOURCE}}
 - **Official code:** {{OFFICIAL_CODE_URL or "None found"}}
 
 ---
@@ -26,6 +26,7 @@
 {{Describe what the implementation has been checked against:}}
 - [ ] Paper equations (§X.Y, Eq. N)
 - [ ] Paper Algorithm box (Algorithm 1)
+- [ ] Analytical solution / conservation invariants / sanity checks
 - [ ] Official code (if available — link specific files/lines)
 - [ ] Well-known reimplementation (name, link)
 - [ ] None — implementation based solely on paper text
@@ -41,6 +42,12 @@ Every implementation choice that the paper does not explicitly specify.
 | {{component}} | {{what we used}} | {{other options}} | {{quote or "—"}} | {{§X.Y or "—"}} |
 
 <!-- Example rows: -->
+<!-- Example rows (simulation / numerical): -->
+<!-- | Solver stopping tolerance | 1e-6 | 1e-8, 1e-4 | "until convergence" | §3.2 | -->
+<!-- | Boundary padding / ghost cells | Zero-flux Neumann | Periodic, Dirichlet | — | — | -->
+<!-- | Time step Δt | 1e-3 | Adaptive CFL, 5e-4 | — | §4.1 | -->
+
+<!-- Example rows (ML / surrogate): -->
 <!-- | LayerNorm epsilon | 1e-6 | 1e-5 (PyTorch default), 1e-8 | — | — | -->
 <!-- | Activation in FFN | GELU | ReLU, SiLU | — | — | -->
 <!-- | Weight initialization | PyTorch defaults | Xavier, normal(0, 0.02) | — | — | -->
@@ -64,14 +71,19 @@ Anything this implementation intentionally does differently from the paper, and 
 ## Expected results
 
 What metrics should you see if the implementation is correct? From the paper's main results.
+What metrics, error norms, conservation bounds, or benchmark results should you see if the implementation is correct?
 
 | Metric | Paper's number | Dataset | Conditions |
 |--------|---------------|---------|------------|
 | {{metric}} | {{value}} | {{dataset}} | {{e.g., "Table 1, best config"}} |
+| Metric / Invariant | Paper's number | Case / Dataset | Conditions |
+|--------------------|---------------|----------------|------------|
+| {{metric}} | {{value}} | {{case_or_dataset}} | {{e.g., "Table 1 / Fig. 3, Δx = 1/128"}} |
 
 **Note:** Exact reproduction of paper numbers requires matching ALL unspecified choices above,
 plus having the exact training data, hardware, and random seeds. Small deviations (0.1-0.5%)
 are normal even with correct implementations.
+**Note:** Exact reproduction requires matching ALL unspecified choices above, plus having the exact initial/boundary conditions or data, floating-point precision, and random seeds.
 
 ---
 
@@ -84,6 +96,11 @@ Common failure modes when reproducing this type of paper:
 3. **{{Failure mode 3}}**: {{description and how to diagnose}}
 
 <!-- Example: -->
+<!-- Example (simulation): -->
+<!-- 1. **Blow-up / NaN in time integration**: Check CFL / stability constraint on Δt relative to grid spacing Δx. -->
+<!-- 2. **Energy or mass drift**: Verify boundary conditions and flux symmetry / symplectic integrator order. -->
+
+<!-- Example (ML): -->
 <!-- 1. **Loss not decreasing**: Check pre-norm vs post-norm. Post-norm without warmup often diverges. -->
 <!-- 2. **NaN in attention**: Masking with 0 instead of -inf can cause NaN after softmax with all-zero rows. -->
 <!-- 3. **Lower accuracy than paper**: Check if label smoothing is implemented — it adds ~0.5% for transformers. -->

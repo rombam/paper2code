@@ -1,62 +1,65 @@
 # Configuration for {{PAPER_TITLE}}
-# Paper: https://arxiv.org/abs/{{ARXIV_ID}}
+# Paper: {{PAPER_SOURCE}}
 #
 # CONVENTION:
 #   - Lines with §X.Y cite the paper section specifying this value
 #   - Lines with [UNSPECIFIED] mark choices not stated in the paper
 #   - Lines with [FROM_OFFICIAL_CODE] are resolved from the authors' implementation
 #
-# All hyperparameters in one place. No magic numbers in code.
+# All parameters in one place. No magic numbers in code.
+# Adapt section names to the paper's domain (keep only what applies).
 
 # ---------------------------------------------------------------------------
-# Model architecture
+# System / Model parameters
 # ---------------------------------------------------------------------------
-model:
+system:
   # §X.Y — "quote from paper specifying this value"
   # param_name: value
 
   # [UNSPECIFIED] — Paper does not state this. Common choices: A, B, C
   # param_name: value
 
-# ---------------------------------------------------------------------------
-# Training
-# ---------------------------------------------------------------------------
-training:
-  # §X.Y — "quote from paper"
-  # optimizer: adam
-  # lr: 0.0001
-  # betas: [0.9, 0.999]       # [UNSPECIFIED] — using PyTorch Adam defaults
-  # eps: 1.0e-8               # [UNSPECIFIED] — using PyTorch Adam defaults
-  # weight_decay: 0.0         # [UNSPECIFIED] — no weight decay mentioned
+  # Simulation example:
+  # dimension: 2                  # §X.Y — "2D spatial domain"
+  # domain_size: [1.0, 1.0]       # §X.Y — "[0, 1] x [0, 1]"
+  # viscosity: 0.01               # §X.Y — "ν = 0.01"
 
-  # Learning rate schedule
-  # schedule: cosine           # §X.Y — "we use cosine annealing"
-  # warmup_steps: 1000         # §X.Y — "linear warmup for 1000 steps"
-  # total_steps: 100000        # §X.Y — "we train for 100k steps"
-
-  # Regularization
-  # dropout: 0.1               # §X.Y — "dropout rate of 0.1"
-  # gradient_clip: 1.0         # [UNSPECIFIED] — common default
-
-  # Batch
-  # batch_size: 256            # §X.Y — "batch size of 256"
-  # batch_size_note: "total"   # §X.Y — "total batch size across 8 GPUs" or [UNSPECIFIED]
-
-  # Hardware (for reference, not used in code)
-  # gpus: 8                    # §X.Y — "we use 8 V100 GPUs"
-  # precision: fp32            # [UNSPECIFIED] — mixed precision not mentioned
+  # ML / Surrogate example:
+  # hidden_dim: 256               # §X.Y — "hidden dimension of 256"
+  # n_layers: 4                   # §X.Y — "4 layers"
 
 # ---------------------------------------------------------------------------
-# Data
+# Solver / Simulation (use for numerical, physics, or agent-based papers)
 # ---------------------------------------------------------------------------
-data:
-  # dataset: "{{DATASET_NAME}}"    # §X.Y — "we evaluate on {{DATASET}}"
-  # seq_length: 512                # §X.Y — "maximum sequence length of 512"
-  # vocab_size: 30000              # §X.Y or [UNSPECIFIED]
+solver:
+  # scheme: "rk4"                 # §X.Y — "fourth-order Runge-Kutta"
+  # dt: 0.001                     # §X.Y — "time step Δt = 1e-3"
+  # t_end: 1.0                    # §X.Y — "integrated up to T = 1.0"
+  # grid_size: [128, 128]         # §X.Y — "128 x 128 uniform grid"
+  # tolerance: 1.0e-6             # [UNSPECIFIED] — solver stopping tolerance
+  # max_iters: 1000               # [UNSPECIFIED] — safety cap on iterations
+  # seed: 42                      # [UNSPECIFIED] — RNG seed for stochastic steps
 
 # ---------------------------------------------------------------------------
-# Evaluation
+# Training (use if the paper involves optimization / model training)
+# ---------------------------------------------------------------------------
+# training:
+#   optimizer: "adam"             # §X.Y — "We use the Adam optimizer"
+#   lr: 0.0001                    # §X.Y — learning rate
+#   total_steps: 100000           # §X.Y — training budget
+#   batch_size: 256               # §X.Y — batch size
+
+# ---------------------------------------------------------------------------
+# Inputs / Boundary & Initial Conditions / Data
+# ---------------------------------------------------------------------------
+inputs:
+  # initial_condition: "gaussian" # §X.Y — "initialized with a Gaussian pulse"
+  # boundary_condition: "periodic"# §X.Y — "periodic boundary conditions"
+  # data_dir: null                # Path to external input/dataset files, if any
+
+# ---------------------------------------------------------------------------
+# Evaluation / Diagnostics
 # ---------------------------------------------------------------------------
 eval:
-  # metric: "accuracy"             # §X.Y — "we report top-1 accuracy"
-  # eval_every: 1000               # [UNSPECIFIED] — evaluation frequency not stated
+  # metrics: ["l2_error"]         # §X.Y — "we measure relative L2 error"
+  # check_every: 100              # [UNSPECIFIED] — diagnostic logging interval

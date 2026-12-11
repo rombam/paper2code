@@ -1,6 +1,6 @@
 # {{PAPER_TITLE}}
 
-Implementation of [{{PAPER_TITLE}}](https://arxiv.org/abs/{{ARXIV_ID}}) ({{AUTHORS}}, {{YEAR}}).
+Implementation of {{PAPER_TITLE}} ({{PAPER_SOURCE}}, {{AUTHORS}}, {{YEAR}}).
 
 ## What this implements
 
@@ -13,19 +13,19 @@ pip install -r requirements.txt
 ```
 
 ```python
-from src.model import {{MODEL_CLASS}}, ModelConfig
+# Adapt to the generated entry point (e.g., simulation driver or model forward pass)
+from src.model import {{MAIN_CLASS}}, {{CONFIG_CLASS}}
 
-config = ModelConfig()
-model = {{MODEL_CLASS}}(config)
+config = {{CONFIG_CLASS}}()
+system = {{MAIN_CLASS}}(config)
 
-# Example forward pass
-import torch
-x = torch.randn({{EXAMPLE_INPUT_SHAPE}})
-output = model(x)
-print(output.shape)  # {{EXPECTED_OUTPUT_SHAPE}}
+# Example execution (e.g., single simulation step or forward pass)
+# output = system.step(initial_state)
 ```
 
 ## File structure
+
+Include only the files relevant to this paper:
 
 ```
 {{PAPER_SLUG}}/
@@ -33,14 +33,14 @@ print(output.shape)  # {{EXPECTED_OUTPUT_SHAPE}}
 ├── REPRODUCTION_NOTES.md     # Ambiguity audit — what's specified vs. assumed
 ├── requirements.txt          # Dependencies
 ├── src/
-│   ├── model.py              # {{MODEL_DESCRIPTION}}
-│   ├── loss.py               # {{LOSS_DESCRIPTION}}
-│   ├── data.py               # {{DATA_DESCRIPTION}}
-│   ├── train.py              # {{TRAIN_DESCRIPTION}}
-│   ├── evaluate.py           # {{EVAL_DESCRIPTION}}
+│   ├── model.py              # {{CORE_SYSTEM_OR_MODEL_DESCRIPTION}}
+│   ├── loss.py               # {{OBJECTIVE_RESIDUAL_OR_LOSS_DESCRIPTION}} (if applicable)
+│   ├── data.py               # {{DOMAIN_IC_BC_OR_DATA_DESCRIPTION}}
+│   ├── simulate.py           # {{SIMULATION_OR_SOLVER_DRIVER_DESCRIPTION}} (or train.py for ML)
+│   ├── evaluate.py           # {{EVAL_OR_VERIFICATION_DESCRIPTION}}
 │   └── utils.py              # {{UTILS_DESCRIPTION}}
 ├── configs/
-│   └── base.yaml             # All hyperparameters — each cited or flagged
+│   └── base.yaml             # All parameters — each cited or flagged
 └── notebooks/
     └── walkthrough.ipynb     # Paper sections → code → sanity checks
 ```

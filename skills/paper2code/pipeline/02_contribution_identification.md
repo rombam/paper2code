@@ -8,7 +8,7 @@ Before writing any code, you must understand exactly what this paper contributes
 - `paper_metadata.json` (includes `official_code` links if any were found)
 
 ## Output
-- `.paper2code_work/{ARXIV_ID}/contribution.md` — contains the contribution statement, paper classification, and implementation scope
+- `.paper2code_work/{WORK_ID}/contribution.md` — contains the contribution statement, paper classification, and implementation scope
 
 ---
 
@@ -65,6 +65,12 @@ Determine which category best fits. This directly affects what you implement:
 **What "implementing the core contribution" means:** The system design — often involves low-level optimizations, custom kernels, or infrastructure.
 **Priority sections:** System design section, performance benchmarks, implementation details
 **Note:** These papers often cannot be reproduced in a minimal implementation because the contribution IS the engineering. Flag this honestly.
+
+#### (g) Simulation, numerical method, or scientific/mathematical model
+**Examples:** Finite-element / finite-volume CFD solvers, molecular dynamics, Monte Carlo, agent-based models, ODE/PDE integrators, control/optimization algorithms
+**What "implementing the core contribution" means:** The governing equations, discretization/update operators, boundary/initial conditions, and the simulation or solver loop.
+**Priority sections:** Governing equations, numerical discretization/scheme, Algorithm boxes, initial/boundary conditions, stability criteria, validation/benchmark cases
+**What's secondary:** Large-scale mesh/geometry generation, visualization, HPC/MPI parallelization
 
 ### Step 3: Find the Algorithm box
 
@@ -123,7 +129,7 @@ arxiv: {id}
 {what this paper does in one sentence}
 
 ## Paper type
-{(a)-(f) classification with justification}
+{(a)-(g) classification with justification}
 
 ## Core contribution to implement
 {One paragraph describing exactly what we will implement, referencing specific paper sections}
@@ -156,7 +162,7 @@ arxiv: {id}
 ### Step 7: Self-check
 
 Before proceeding:
-- Could a competent ML engineer read my contribution statement and know exactly what to build? If not, it's too vague.
+- Could a competent engineer or researcher in this field read my contribution statement and know exactly what to build? If not, it's too vague.
 - Have I identified the paper type correctly? Read the abstract one more time.
 - Have I checked the appendices for additional specification of the core contribution?
 - Is there anything in my "IMPLEMENT" list that the paper doesn't actually describe in enough detail? Move it to "REFERENCE" or flag it.

@@ -29,18 +29,18 @@ Before writing any code, verify:
 
 ## File generation order
 
-Generate files in this order (dependencies flow downward):
+Generate files in this order (dependencies flow downward; adapt file names and omit modules that don't apply to the paper's domain):
 
-1. `configs/base.yaml` — all hyperparameters first, so code can reference them
-2. `src/utils.py` — shared utilities (masking, positional encoding, helpers)
-3. `src/model.py` — architecture
-4. `src/loss.py` — loss functions
-5. `src/data.py` — dataset and dataloader
-6. `src/train.py` — training loop (if in scope)
-7. `src/evaluate.py` — evaluation
+1. `configs/base.yaml` — all parameters first, so code can reference them (`scaffolds/config_template.yaml`)
+2. `src/utils.py` — shared utilities (math helpers, grid operators, masking, etc.)
+3. `src/model.py` — core system, solver, or model architecture (`scaffolds/model_template.py`)
+4. `src/loss.py` — objective, residual, energy functional, or loss functions, if applicable (`scaffolds/loss_template.py`)
+5. `src/data.py` — domain/IC/BC builders or dataset skeleton (`scaffolds/data_template.py`)
+6. `src/simulate.py` or `src/train.py` — simulation/solver driver (`scaffolds/simulate_template.py`) or training loop (`scaffolds/train_template.py`), if in scope
+7. `src/evaluate.py` — evaluation metrics, error norms, or conservation checks (`scaffolds/evaluate_template.py`)
 8. `requirements.txt` — dependencies
-9. `REPRODUCTION_NOTES.md` — from the ambiguity audit
-10. `README.md` — project readme
+9. `REPRODUCTION_NOTES.md` — from the ambiguity audit (`scaffolds/reproduction_notes_template.md`)
+10. `README.md` — project readme (`scaffolds/readme_template.md`)
 
 ---
 
@@ -73,9 +73,9 @@ The `§` symbol is non-negotiable. Use it consistently for section references.
 
 ---
 
-## Shape comments — mandatory for all tensor operations
+## Shape and unit comments — mandatory for array/tensor operations
 
-Every tensor operation must have a comment showing the shape transformation:
+Every non-trivial array or tensor operation must have a comment showing the shape transformation (and physical units when applicable):
 
 ```python
 x = self.embedding(input_ids)  # (batch, seq_len) -> (batch, seq_len, d_model)
@@ -92,7 +92,7 @@ Every hyperparameter in one place. No magic numbers in code. Format:
 
 ```yaml
 # Configuration for {paper_title}
-# Paper: {arxiv_url}
+# Paper: {paper_source}
 # All values cited to paper section or flagged as [UNSPECIFIED]
 
 model:
@@ -115,15 +115,15 @@ training:
 
 ---
 
-## src/model.py
+## src/model.py (System / Model)
 
-### Structure
+Adapt the framework to the paper: use plain Python/NumPy/SciPy for numerical or simulation papers unless the paper is a neural/differentiable model (PyTorch/JAX). Structure:
 
 ```python
 """
-{Paper title} — Model Architecture
+{Paper title} — Core System / Model
 
-Paper: {arxiv_url}
+Paper: {paper_source}
 Implements: {one-line description of what this file implements}
 
 Section references:
@@ -131,13 +131,9 @@ Section references:
   §X.Z — {what it describes}
 """
 
-import math
 from dataclasses import dataclass
-from typing import Optional, Tuple
-
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
+from typing import Any, Optional, Tuple
+# Import numpy/scipy for numerical/simulation papers, or torch/jax for ML models
 
 
 @dataclass
@@ -202,53 +198,51 @@ class MainModel(nn.Module):
 
 ---
 
-## src/loss.py
+## src/loss.py (Objective / Residual / Loss — if applicable)
 
 ### Rules
 
 1. **Implement the exact equation from the paper.** Reference the equation number.
-2. **Note numerical stability considerations.** Log-sum-exp instead of naive softmax, epsilon in denominators, etc.
-3. **If the paper uses a standard loss with modifications, implement only the modifications and wrap the standard loss.**
-4. **Comment where the paper's definition differs from PyTorch's built-in.** This is a common source of bugs.
+2. **Note numerical stability considerations.** Log-sum-exp, division-by-zero guards, quadrature/discretization precision, etc.
+3. **If the paper uses a standard loss or norm with modifications, implement only the modifications and wrap the standard one.**
+4. **Comment where the paper's definition differs from library built-ins.** This is a common source of bugs.
+5. **Omit if not applicable** (e.g., pure forward simulations with no loss, energy functional, or residual).
 
 ---
 
-## src/data.py
+## src/data.py (Inputs / Initial & Boundary Conditions / Dataset)
 
 ### Rules
 
-1. **Provide a Dataset class skeleton**, not a complete implementation. The class should show:
-   - What the expected data format is
-   - What preprocessing is needed
-   - What `__getitem__` returns (shapes and types)
-2. **Include clear TODOs** for dataset-specific logic (download path, preprocessing steps)
-3. **Do not hardcode dataset paths.** Use config or arguments.
+1. **For simulation/numerical papers**: provide clean builders for grids/meshes, initial conditions, boundary conditions, and forcing/parameters from config.
+2. **For dataset-based papers**: provide a Dataset skeleton (not a complete pipeline) showing expected format, preprocessing, and returned shapes/types, with clear TODOs.
+3. **Do not hardcode paths.** Use config or arguments.
 4. **Do not download datasets automatically.** Add instructions in docstring.
 
 ---
 
-## src/train.py
+## src/simulate.py or src/train.py
 
-### Include only if training is in scope (see contribution analysis)
+### Include only if simulation or training is in scope (see contribution analysis)
 
-1. **If the contribution IS the training method** (type b paper): This is a primary deliverable. The training loop must precisely follow the paper's algorithm.
-2. **If the contribution is architectural** (type a paper): Provide a minimal training example that instantiates the model and runs one forward/backward pass. Not a full training pipeline.
-3. **Always include** the optimizer setup with all hyperparameters from the config.
-4. **Always include** the learning rate schedule if specified in the paper.
+1. **For simulation/numerical papers (Type g)**: use `scaffolds/simulate_template.py` as `src/simulate.py`. Implement the exact time-stepping, iterative solver, or Monte Carlo loop from the paper's algorithm, including stability checks (e.g., CFL) and stopping criteria.
+2. **If the contribution IS the training method** (Type b paper): use `scaffolds/train_template.py` as `src/train.py`. The training loop must precisely follow the paper's algorithm.
+3. **If the contribution is architectural** (Type a paper): provide a minimal training example that instantiates the model and runs one forward/backward pass. Not a full training pipeline.
+4. **Always source parameters from `configs/base.yaml`** (optimizer/LR schedule for training, or `dt`/tolerances/stopping criteria for simulation).
 
 ---
 
 ## src/evaluate.py
 
-1. **Implement the exact metrics the paper reports in its main results table.**
-2. **Note which metrics package/computation is used** (e.g., sacrebleu vs nltk BLEU — they give different numbers).
-3. **This is metric computation code, not a full eval pipeline.** No data loading, no model loading, just functions that take predictions and targets and return numbers.
+1. **Implement the exact metrics, error norms, or conservation/invariant checks reported in the paper.**
+2. **Note which package/definition is used** (e.g., relative vs. absolute L₂ norm, sacrebleu vs. nltk BLEU).
+3. **Keep it focused on metric/verification functions** (takes outputs and optional analytical/reference values, returns numbers).
 
 ---
 
 ## src/utils.py
 
-1. **Only include utilities that are shared across multiple files** (e.g., masking functions, positional encoding).
+1. **Only include utilities that are shared across multiple files** (e.g., differential operators, masking functions, positional encoding).
 2. **Do not create a "utils" dumping ground.** If a utility is only used in one file, put it in that file.
 
 ---
@@ -256,10 +250,9 @@ class MainModel(nn.Module):
 ## requirements.txt
 
 ```
-torch>=2.0.0
-pyyaml>=6.0
 numpy>=1.24.0
-# Add paper-specific dependencies below
+pyyaml>=6.0
+# Add domain-specific dependencies below (e.g., scipy>=1.11.0 or torch>=2.0.0)
 ```
 
 Pin major versions only. Add comments for why each dependency is needed.

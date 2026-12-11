@@ -9,7 +9,7 @@ This is the most important anti-hallucination stage. Before generating a single 
 - Official code repository (if found in Stage 1 — URL in `paper_metadata.json` under `official_code`)
 
 ## Output
-- `.paper2code_work/{ARXIV_ID}/ambiguity_audit.md` — complete audit with classification for every item
+- `.paper2code_work/{WORK_ID}/ambiguity_audit.md` — complete audit with classification for every item
 
 ---
 
@@ -92,11 +92,23 @@ Go through every item below. For each one, search the paper (method section, exp
 
 | Item | What to look for | Common hiding spots |
 |------|------------------|---------------------|
-| Metrics used | Accuracy, BLEU, FID, etc. | Experiments section |
-| Metric computation details | Which BLEU? What tokenizer? Smoothing? | Appendix or reference to external package |
-| Evaluation frequency | Every N steps? Every epoch? | Appendix |
-| Test-time augmentation | Averaging over crops/flips? | Experiments or appendix |
-| Reported numbers | What Table 1 / main results show | Results section — record these for validation |
+| Metrics used | Accuracy, BLEU, FID, L₂/L∞ error, conservation drift, etc. | Experiments / validation section |
+| Metric computation details | Which package/norm? Relative vs absolute? Discretization order? | Appendix or reference to external package |
+| Evaluation frequency | Every N steps? Every epoch? Final time T? | Appendix |
+| Test-time augmentation | Averaging over crops/flips? Ensemble runs? | Experiments or appendix |
+| Reported numbers | What Table 1 / main results / benchmark figures show | Results section — record these for validation |
+
+### Simulation / numerical solver details (for simulation, physics, or numerical papers)
+
+| Item | What to look for | Common hiding spots |
+|------|------------------|---------------------|
+| Governing equations & units | Dimensional vs nondimensional form, physical constants | Problem formulation, notation table |
+| Discretization scheme | Finite difference/volume/element, stencil order, basis functions | Method section, appendix |
+| Time integration & step size | Explicit/implicit, RK4, Euler, adaptive Δt, CFL condition | Method or numerical experiments section |
+| Spatial grid / mesh / ensemble | Grid resolution (nx, ny), particle count, Monte Carlo samples | Experiments / setup section |
+| Boundary & initial conditions | Periodic, Dirichlet, Neumann, ghost cells, initial state u₀ | Problem setup, figure captions, appendix |
+| Solver & stopping criteria | Linear/nonlinear solver, tolerance, max iterations | Implementation details, footnotes |
+| Random seed / stochasticity | RNG distribution, seed, variance reduction | Appendix or unstated |
 
 ---
 
@@ -165,7 +177,7 @@ If official code was found in Stage 1, use it as a primary resource for resolvin
 
 ## Output format
 
-Save to `.paper2code_work/{ARXIV_ID}/ambiguity_audit.md`:
+Save to `.paper2code_work/{WORK_ID}/ambiguity_audit.md`:
 
 ```markdown
 # Ambiguity Audit: {paper_title}
@@ -185,6 +197,9 @@ Save to `.paper2code_work/{ARXIV_ID}/ambiguity_audit.md`:
 {same table format}
 
 ## Evaluation
+{same table format}
+
+## Simulation / Numerical Solver (if applicable)
 {same table format}
 
 ## Contradictions found

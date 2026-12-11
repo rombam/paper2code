@@ -26,8 +26,8 @@ Is this component the paper's core contribution?
         │         Add a comment: "§X.Y — uses {component} from {reference}"
         │
         └── NO →
-            Is this a standard ML component (optimizer, standard layer, etc.)?
-            ├── YES → USE FRAMEWORK DEFAULT. Import from PyTorch/library.
+            Is this a standard library/domain primitive (optimizer, linear solver, FFT, etc.)?
+            ├── YES → USE FRAMEWORK DEFAULT. Import from NumPy/SciPy/PyTorch/library.
             │         Don't reimplement. Document which version you're using.
             │
             └── NO →
@@ -104,27 +104,38 @@ Is this component the paper's core contribution?
 | Low-level optimizations | ⚠️ CONDITIONAL | If they can be expressed in Python; CUDA kernels are out of scope |
 | Integration code | ❌ USUALLY NOT | System papers often can't be minimally reproduced |
 
+### Type (g): Simulation, numerical method, or scientific model
+
+| Component | In scope? | Notes |
+|-----------|-----------|-------|
+| Governing equations / operators | ✅ ALWAYS | Core physics, discretization, or update rules |
+| Simulation / solver loop | ✅ ALWAYS | Time-stepping, iterative solver, or Monte Carlo loop |
+| Boundary & initial conditions | ✅ YES | Needed to run any benchmark or sanity check |
+| Residual / conservation checks | ✅ YES | Verify invariants, stability (e.g., CFL), or error norms |
+| Large-scale mesh / CAD / HPC | ❌ NEVER | Use small synthetic grids; no MPI/CUDA/cluster plumbing |
+| Visualization / plotting | ❌ NEVER | Unless visualization IS the contribution |
+
 ---
 
 ## Mode-specific scope overrides
 
 ### minimal mode (default)
 - Stick strictly to the decision tree above
-- Training loop: only if the contribution IS training
-- Data pipeline: skeleton only
-- No distributed training, no checkpointing, no logging
+- Training/simulation loop: only if the contribution IS training or simulation/numerical solving
+- Data/input pipeline: skeleton or small synthetic domain/IC/BC setup only
+- No distributed training, no HPC/MPI, no checkpointing, no logging
 
 ### full mode
 - Same as minimal PLUS:
-- Full training loop with all paper-specified hyperparameters
-- Data pipeline with preprocessing (still needs user to provide data)
-- Evaluation pipeline (not just metric functions)
-- Checkpointing (minimal, for training)
-- Learning rate schedule visualization
+- Full training or simulation driver loop with all paper-specified parameters
+- Input/data pipeline with preprocessing or full benchmark initial/boundary conditions (still needs user to provide external data)
+- Evaluation/verification pipeline (not just isolated metric functions)
+- Checkpointing (minimal, for training or long runs)
+- Schedule/convergence diagnostics
 
 ### educational mode
 - Same as minimal PLUS:
-- Extra comments explaining ML concepts
+- Extra comments explaining domain/mathematical concepts
 - Extended walkthrough notebook with theory sections
 - PAPER_GUIDE.md that walks through the paper section by section
 

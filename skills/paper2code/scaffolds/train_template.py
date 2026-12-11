@@ -1,11 +1,16 @@
 """
-{{PAPER_TITLE}} — Training Loop
+{{PAPER_TITLE}} — Training / Optimization Loop
 
-Paper: https://arxiv.org/abs/{{ARXIV_ID}}
+Paper: {{PAPER_SOURCE}}
 Implements: {{TRAINING_DESCRIPTION}}
 
 Section references:
   {{§SECTION}} — {{DESCRIPTION}}
+
+Note:
+  Use this template when the paper involves training a neural network or
+  surrogate model. For numerical solvers or physics/agent simulations,
+  use simulate_template.py instead.
 """
 
 import math
